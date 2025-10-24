@@ -1,13 +1,3 @@
-"use strict";
-
-import { FrappeForm, FrappeDoc, TabVersion, VersionData } from "@anygridtech/frappe-types/client/frappe/core";
-
-declare global {
-  interface Window {
-    cur_frm?: FrappeForm;
-  }
-}
-
 // Namespace + public loader
 frappe.provide("frappe.workflow.load_info_card_field");
 
@@ -165,8 +155,8 @@ function renderInfoCard(wrapper: any, meta: any, data: Record<string, any> | nul
   let docname = "";
   let workflowState = "";
   if (data) {
-    docname = data.name || data.ticket_docname || data.docname || "";
-    workflowState = data.workflow_state || data.state || data.status || "";
+    docname = data['name'] || data['ticket_docname'] || data['docname'] || "";
+    workflowState = data['workflow_state'] || data['state'] || data['status'] || "";
   }
   // Fallback visual para debug
   if (!docname && !workflowState) {
@@ -178,7 +168,6 @@ function renderInfoCard(wrapper: any, meta: any, data: Record<string, any> | nul
   // O name vira um link para o documento Ticket
   const indicatorStyle = "px-2 d-inline-flex align-items-center";
   const indicatorInlineStyle = "display:flex;align-items:center;min-height:28px;padding:0 8px;";
-  const docnameLower = docname ? String(docname).toLowerCase() : docname;
   const docLink = docname && docname !== "(sem docname)" ? `<a href=\"/app/ticket/${docname}\" target=\"_blank\" style=\"text-decoration:none;color:inherit;\"><span class=\"indicator-pill indicator gray ${indicatorStyle}\" style=\"${indicatorInlineStyle}cursor:pointer;\">${docname}</span></a>` : `<span class=\"indicator-pill indicator gray ${indicatorStyle}\" style=\"${indicatorInlineStyle}\">${docname}</span>`;
   const infoBlock = `
     <div class=\"d-flex flex-wrap align-items-center\" style=\"gap:16px;margin-left:0;margin-bottom:2px;\">
