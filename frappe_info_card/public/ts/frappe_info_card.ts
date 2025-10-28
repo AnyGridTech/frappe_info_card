@@ -194,7 +194,7 @@ function renderInfoCard(wrapper: any, meta: any, data: Record<string, any> | nul
 
 (frappe as any).workflow.load_cust_card_field = async () => {
   // Validate environment/context
-  if (!window.cur_frm || !cur_frm.doc || !cur_frm.doc.name || !cur_frm.doctype) {
+  if (!cur_frm.doc || !cur_frm.doc.name || !cur_frm.doctype) {
     clearInfoCardField();
     return;
   }
