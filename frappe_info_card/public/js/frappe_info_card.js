@@ -1,6 +1,6 @@
 // Copyright (c) 2025, AnyGridTech and contributors
 // For license information, please see license.txt
-frappe.provide("frappe.workflow.load_info_card_field");
+frappe.provide("frappe.info_card");
 function clearInfoCardField() {
   try {
     const frm = window.cur_frm;
@@ -34,14 +34,14 @@ function formatValue(value, df, docCtx) {
   return value ?? "";
 }
 function renderInfoCard(wrapper, meta, data) {
-  const notFound = `<div id="frappe-info-card" class="text-muted frappe-card" style="padding:18px 20px;border-radius:8px;background:var(--card-bg);border:1px solid var(--border-color);box-shadow:0 2px 8px rgba(0,0,0,0.03);font-size:0.95rem;">Nenhum dado encontrado</div>`;
+  const notFound = `<div id="frappe-info-card" class="text-muted frappe-card" style="padding:18px 20px;border-radius:8px;background:var(--card-bg);border:1px solid var(--border-color);box-shadow:0 2px 8px rgba(0,0,0,0.03);font-size:0.95rem;">${__("No data found")}</div>`;
   if (!data) {
     wrapper.html(notFound);
     return;
   }
   const sections = [
     {
-      title: "Cliente",
+      title: __("Customer"),
       icon: "fa-user",
       fields: [
         "main_customer_name",
@@ -49,7 +49,7 @@ function renderInfoCard(wrapper, meta, data) {
       ]
     },
     {
-      title: "Equipamento",
+      title: __("Equipment"),
       icon: "fa-microchip",
       fields: [
         "main_eqp_serial_no",
@@ -137,12 +137,13 @@ function renderInfoCard(wrapper, meta, data) {
     workflowState = data["workflow_state"] || data["state"] || data["status"] || "";
   }
   if (!docname && !workflowState) {
-    docname = "(sem docname)";
-    workflowState = "(sem estado)";
+    docname = __("(no docname)");
+    workflowState = __("(no state)");
   }
   const indicatorStyle = "px-2 d-inline-flex align-items-center";
   const indicatorInlineStyle = "display:flex;align-items:center;min-height:28px;padding:0 8px;";
-  const docLink = docname && docname !== "(sem docname)" ? `<a href="/app/ticket/${docname}" target="_blank" style="text-decoration:none;color:inherit;"><span class="indicator-pill indicator gray ${indicatorStyle}" style="${indicatorInlineStyle}cursor:pointer;">${docname}</span></a>` : `<span class="indicator-pill indicator gray ${indicatorStyle}" style="${indicatorInlineStyle}">${docname}</span>`;
+  const noDocnameText = __("(no docname)");
+  const docLink = docname && docname !== noDocnameText ? `<a href="/app/ticket/${docname}" target="_blank" style="text-decoration:none;color:inherit;"><span class="indicator-pill indicator gray ${indicatorStyle}" style="${indicatorInlineStyle}cursor:pointer;">${docname}</span></a>` : `<span class="indicator-pill indicator gray ${indicatorStyle}" style="${indicatorInlineStyle}">${docname}</span>`;
   const infoBlock = `
     <div class="d-flex flex-wrap align-items-center" style="gap:16px;margin-left:0;margin-bottom:2px;">
       ${docLink}
@@ -153,7 +154,7 @@ function renderInfoCard(wrapper, meta, data) {
     <div id="frappe-info-card" class="frappe-card" style="border-radius:10px;overflow:hidden;margin-bottom:12px;border:1px solid var(--border-color);background:var(--card-bg);">
       <div class="card-header" style="padding:12px 20px;background:var(--card-bg);border-bottom:1px solid var(--border-color);display:flex;flex-direction:column;align-items:flex-start;gap:4px;${headerSectionStyle}">
         <div style="display:flex;align-items:center;gap:8px;">
-          <i class="fa fa-id-card text-primary" style="font-size:1em;"></i>${__("Cart\xE3o do Ticket")}
+          <i class="fa fa-id-card text-primary" style="font-size:1em;"></i>${__("Ticket Card")}
         </div>
         ${infoBlock}
       </div>
@@ -164,72 +165,82 @@ function renderInfoCard(wrapper, meta, data) {
   `;
   wrapper.html(html);
 }
-frappe.workflow.load_cust_card_field = async () => {
-  if (!cur_frm.doc || !cur_frm.doc.name || !cur_frm.doctype) {
-    clearInfoCardField();
-    return;
+const info_card = {
+  async loadInfoCardField() {
+    if (!cur_frm?.doc || !cur_frm.doc.name || !cur_frm.doctype) {
+      clearInfoCardField();
+      return;
+    }
+    const frm = cur_frm;
+    const isLocal = frm.doc.__islocal;
+    const isNew = typeof frm.is_new === "function" ? frm.is_new() : false;
+    const inPrint = typeof frm.in_print !== "undefined" ? frm.in_print : false;
+    const inEmail = typeof frm.in_email !== "undefined" ? frm.in_email : false;
+    const inPreview = typeof frm.in_preview !== "undefined" ? frm.in_preview : false;
+    const inDialog = typeof frm.in_dialog !== "undefined" ? frm.in_dialog : false;
+    const inCustomize = typeof frm.in_customize !== "undefined" ? frm.in_customize : false;
+    if (isLocal || isNew || inPrint || inEmail || inPreview || inDialog || inCustomize) {
+      clearInfoCardField();
+      return;
+    }
+    const fld = frm.fields_dict?.["info_card"];
+    if (!fld || !fld.$wrapper || typeof fld.$wrapper.html !== "function") {
+      return;
+    }
+    try {
+      fld.$wrapper.html(`
+        <div id="frappe-info-card" class="d-flex flex-column justify-content-center align-items-center py-4" style="background:transparent;min-height:70px;">
+          <span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span>
+          <span class="small text-muted mt-2">${__("Loading...")}</span>
+        </div>
+      `);
+    } catch (_) {
+    }
+    const ticketName = frm.doc?.ticket_docname;
+    if (!ticketName) {
+      renderInfoCard(fld.$wrapper, null, null);
+      return;
+    }
+    const fieldsToFetch = [
+      "name",
+      "workflow_state",
+      "main_customer_email",
+      "main_customer_name",
+      "main_eqp_serial_no",
+      "main_eqp_group",
+      "main_eqp_model_ref",
+      "main_eqp_family",
+      "main_eqp_item_code",
+      "main_eqp_error_version",
+      "main_eqp_model",
+      "service_partner_company",
+      "main_eqp_mppt_number",
+      "main_eqp_phase",
+      "main_eqp_end_firmware",
+      "main_eqp_type",
+      "main_eqp_warehouse",
+      "distributor",
+      "main_uf_installation"
+    ];
+    let meta = await getTicketMeta();
+    let data = null;
+    try {
+      const resp = await frappe.db.get_value("Ticket", ticketName, fieldsToFetch);
+      data = resp?.message || null;
+    } catch (_) {
+      data = null;
+    }
+    renderInfoCard(fld.$wrapper, meta, data);
   }
-  const frm = cur_frm;
-  const isLocal = frm.doc.__islocal;
-  const isNew = typeof frm.is_new === "function" ? frm.is_new() : false;
-  const inPrint = typeof frm.in_print !== "undefined" ? frm.in_print : false;
-  const inEmail = typeof frm.in_email !== "undefined" ? frm.in_email : false;
-  const inPreview = typeof frm.in_preview !== "undefined" ? frm.in_preview : false;
-  const inDialog = typeof frm.in_dialog !== "undefined" ? frm.in_dialog : false;
-  const inCustomize = typeof frm.in_customize !== "undefined" ? frm.in_customize : false;
-  if (isLocal || isNew || inPrint || inEmail || inPreview || inDialog || inCustomize) {
-    clearInfoCardField();
-    return;
-  }
-  const fld = frm.fields_dict?.["info_card"];
-  if (!fld || !fld.$wrapper || typeof fld.$wrapper.html !== "function") {
-    return;
-  }
-  try {
-    fld.$wrapper.html(`
-      <div id="frappe-info-card" class="d-flex flex-column justify-content-center align-items-center py-4" style="background:transparent;min-height:70px;">
-        <span class="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true"></span>
-        <span class="small text-muted mt-2">${__("Carregando...")}</span>
-      </div>
-    `);
-  } catch (_) {
-  }
-  const ticketName = frm.doc?.ticket_docname;
-  if (!ticketName) {
-    renderInfoCard(fld.$wrapper, null, null);
-    return;
-  }
-  const fieldsToFetch = [
-    "name",
-    "workflow_state",
-    "main_customer_email",
-    "main_customer_name",
-    "main_eqp_serial_no",
-    "main_eqp_group",
-    "main_eqp_model_ref",
-    "main_eqp_family",
-    "main_eqp_item_code",
-    "main_eqp_error_version",
-    "main_eqp_model",
-    "service_partner_company",
-    "main_eqp_mppt_number",
-    "main_eqp_phase",
-    "main_eqp_end_firmware",
-    "main_eqp_type",
-    "main_eqp_warehouse",
-    "distributor",
-    "main_uf_installation"
-  ];
-  let meta = await getTicketMeta();
-  let data = null;
-  try {
-    const resp = await frappe.db.get_value("Ticket", ticketName, fieldsToFetch);
-    data = resp?.message || null;
-  } catch (_) {
-    data = null;
-  }
-  renderInfoCard(fld.$wrapper, meta, data);
 };
+Object.assign(frappe, { info_card });
+$(document).on("form-load form-refresh", function() {
+  if (frappe?.info_card?.loadInfoCardField) {
+    setTimeout(() => {
+      frappe.info_card.loadInfoCardField();
+    }, 100);
+  }
+});
 if (frappe?.ui?.form?.on) {
   const original_on = frappe.ui.form.on;
   frappe.ui.form.on = function(...args) {
@@ -237,14 +248,18 @@ if (frappe?.ui?.form?.on) {
       const handlers = args[1];
       const original_refresh = handlers.refresh;
       handlers.refresh = function(frm) {
-        frappe.workflow.load_cust_card_field();
+        if (frappe?.info_card?.loadInfoCardField) {
+          frappe.info_card.loadInfoCardField();
+        }
         if (typeof original_refresh === "function") {
           original_refresh.call(this, frm);
         }
       };
       const original_after_save = handlers.after_save;
       handlers.after_save = function(frm) {
-        frappe.workflow.load_cust_card_field();
+        if (frappe?.info_card?.loadInfoCardField) {
+          frappe.info_card.loadInfoCardField();
+        }
         if (typeof original_after_save === "function") {
           original_after_save.call(this, frm);
         }
